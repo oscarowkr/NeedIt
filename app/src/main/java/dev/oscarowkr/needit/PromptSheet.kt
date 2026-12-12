@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,10 +31,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,17 +53,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// springy: overshoots a touch, then settles
+// Springy: overshoots slightly, then settles
 private fun <T> bouncy(stiffness: Float = 340f) = spring<T>(dampingRatio = 0.62f, stiffness = stiffness)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -69,13 +74,14 @@ fun PromptSheet(
     shot: Shot?,
     token: Int,
     doubleCheck: Boolean,
+    trash: Boolean,
     onDelete: () -> Unit,
     onKeep: () -> Unit,
     onClosed: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(1.25f) } // 0 = shown, 1+ = off the bottom
+    val offset = remember { Animatable(1.25f) } // 0 = shown, 1+ = below the screen
     val scrim = remember { Animatable(0f) }
     var sheetH by remember { mutableFloatStateOf(0f) }
     var step by remember(token) { mutableIntStateOf(0) }
@@ -86,7 +92,7 @@ fun PromptSheet(
         launch { scrim.animateTo(1f, tween(220)) }
         if (offset.value > 0.5f) {
             offset.animateTo(0f, bouncy())
-        } else { // new screenshot while open: little hop
+        } else { // A newer screenshot arrived while open
             offset.animateTo(-0.06f, bouncy(1400f))
             offset.animateTo(0f, bouncy())
         }
@@ -97,8 +103,8 @@ fun PromptSheet(
         closing = true
         scope.launch {
             launch { scrim.animateTo(0f, tween(340)) }
-            offset.animateTo(-0.05f, bouncy(1500f)) // pops up a hair…
-            offset.animateTo(1.25f, spring(dampingRatio = 0.7f, stiffness = 420f)) // …then springs away
+            offset.animateTo(-0.05f, bouncy(1500f))
+            offset.animateTo(1.25f, spring(dampingRatio = 0.7f, stiffness = 420f))
             onClosed()
         }
     }
@@ -113,7 +119,6 @@ fun PromptSheet(
     }
 
     Box(Modifier.fillMaxSize()) {
-        // scrim: tap outside = skip
         Box(
             Modifier
                 .fillMaxSize()
@@ -129,71 +134,93 @@ fun PromptSheet(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(12.dp)
                 .onSizeChanged { sheetH = it.height.toFloat() }
-                .graphicsLayer {
-                    translationY = offset.value * (if (sheetH > 0f) sheetH + 120f else 4000f)
-                }
+                .graphicsLayer { translationY = offset.value * (if (sheetH > 0f) sheetH + 120f else 4000f) }
                 .pointerInput(Unit) { detectTapGestures { } },
-            shape = RoundedCornerShape(44.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(40.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             shadowElevation = 12.dp,
         ) {
-            Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 12.dp)) {
                 Box(
                     Modifier
-                        .width(36.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .width(32.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(MaterialTheme.colorScheme.outlineVariant),
                 )
+                Spacer(Modifier.height(14.dp))
+
+                // Header row: label + file size
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (shot == null) "Preview" else "New screenshot",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (shot != null && shot.size > 0) {
+                        Text(
+                            formatBytes(shot.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
 
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(280.dp)
-                        .clip(RoundedCornerShape(32.dp))
+                        .height(300.dp)
+                        .clip(RoundedCornerShape(28.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {
                     val t = thumb
                     when {
-                        t != null -> Image(t, "screenshot", Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(22.dp)), contentScale = ContentScale.Fit)
-                        shot == null -> Text("📸", style = MaterialTheme.typography.displayLarge)
+                        t != null -> Image(
+                            t, "Screenshot preview",
+                            Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(18.dp)),
+                            contentScale = ContentScale.Fit,
+                        )
+                        shot == null -> Icon(AppIcons.Photo, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         else -> LoadingIndicator(Modifier.size(64.dp))
                     }
                 }
+                Spacer(Modifier.height(18.dp))
 
                 AnimatedContent(
                     targetState = step,
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.85f, animationSpec = bouncy())) togetherWith fadeOut() },
+                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.9f, animationSpec = bouncy())) togetherWith fadeOut() },
                     label = "step",
+                    modifier = Modifier.fillMaxWidth(),
                 ) { s ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                         Text(
-                            if (s == 0) "do u actually need this?" else "fr? u sure?",
-                            style = MaterialTheme.typography.headlineMediumEmphasized,
+                            if (s == 0) "Keep this screenshot?" else "Are you sure?",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
                         )
                         Text(
                             when {
-                                shot == null -> "(preview — nothing gets deleted)"
-                                s == 0 -> "be honest. ur camera roll is begging 😭"
-                                else -> "no cap, last chance to yeet it"
+                                shot == null -> "This is a preview. Nothing will be deleted."
+                                s == 1 -> "This screenshot will stay in your gallery."
+                                trash -> "If you don't need it, it'll be moved to the bin and can be restored for 30 days."
+                                else -> "If you don't need it, delete it now to keep your gallery tidy."
                             },
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 6.dp),
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
+                Spacer(Modifier.height(20.dp))
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
                         onClick = {
                             if (!closing) {
                                 onDelete()
@@ -201,16 +228,16 @@ fun PromptSheet(
                             }
                         },
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.weight(1f).height(64.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
-                    ) { Text(if (step == 0) "yeet it 🗑️" else "ok delete", style = MaterialTheme.typography.titleMedium) }
+                    ) { ButtonLabel(AppIcons.Delete, if (trash) "Move to bin" else "Delete") }
 
-                    FilledTonalButton(
+                    Button(
                         onClick = {
-                            if (closing) return@FilledTonalButton
+                            if (closing) return@Button
                             if (doubleCheck && step == 0) step = 1
                             else {
                                 onKeep()
@@ -218,16 +245,29 @@ fun PromptSheet(
                             }
                         },
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.weight(1f).height(64.dp),
-                    ) { Text(if (step == 0) "keep" else "yes keep", style = MaterialTheme.typography.titleMedium) }
+                        modifier = Modifier.weight(1f).height(56.dp),
+                    ) { ButtonLabel(AppIcons.Check, if (step == 0) "Keep" else "Yes, keep") }
                 }
 
-                Text(
-                    "tap outside to skip",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.outline,
-                )
+                TextButton(
+                    onClick = { close() },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+                ) { Text("Decide later") }
             }
         }
     }
+}
+
+@Composable
+private fun ButtonLabel(icon: ImageVector, text: String) {
+    Icon(icon, null, Modifier.size(20.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(text, style = MaterialTheme.typography.titleSmall)
+}
+
+fun formatBytes(b: Long): String = when {
+    b >= 1_000_000_000 -> String.format(java.util.Locale.UK, "%.1f GB", b / 1e9)
+    b >= 1_000_000 -> String.format(java.util.Locale.UK, "%.1f MB", b / 1e6)
+    b >= 1_000 -> "${b / 1000} KB"
+    else -> "0 MB"
 }

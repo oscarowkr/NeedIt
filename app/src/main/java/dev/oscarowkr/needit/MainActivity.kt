@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,11 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var resumeTick by mutableIntStateOf(0)
@@ -68,7 +70,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick++
-        // keep the service alive if it got killed
         if (Prefs.enabled(this) && Shots.hasMedia(this)) runCatching { WatchService.start(this) }
     }
 }
@@ -79,6 +80,18 @@ private fun openSettings(c: Context, action: String) {
     }.onFailure {
         c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}")))
     }
+}
+
+/** Expressive segmented list: big outer corners, tight inner corners */
+private fun segment(index: Int, count: Int): Shape {
+    val big = 24.dp
+    val small = 6.dp
+    return RoundedCornerShape(
+        topStart = if (index == 0) big else small,
+        topEnd = if (index == 0) big else small,
+        bottomEnd = if (index == count - 1) big else small,
+        bottomStart = if (index == count - 1) big else small,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -110,51 +123,81 @@ private fun Home(resumeTick: Int) {
     val insets = WindowInsets.systemBars.asPaddingValues()
 
     LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer),
         contentPadding = PaddingValues(
-            start = 18.dp, end = 18.dp,
-            top = insets.calculateTopPadding() + 28.dp,
-            bottom = insets.calculateBottomPadding() + 28.dp,
+            start = 16.dp, end = 16.dp,
+            top = insets.calculateTopPadding() + 32.dp,
+            bottom = insets.calculateBottomPadding() + 24.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                Text("need it?", style = MaterialTheme.typography.displayMediumEmphasized, color = MaterialTheme.colorScheme.onSurface)
+            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
                 Text(
-                    "the screenshot guilt-trip machine 📸",
-                    style = MaterialTheme.typography.titleMedium,
+                    "NeedIt",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    "Decide on every screenshot the moment you take it.",
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
 
-        // hero toggle
+        // Status
         item {
             val bg by animateColorAsState(
-                if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                label = "hero",
+                if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+                label = "status",
             )
-            Surface(shape = RoundedCornerShape(36.dp), color = bg, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        if (enabled) LoadingIndicator(Modifier.size(56.dp), color = MaterialTheme.colorScheme.primary)
-                        else Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outlineVariant))
+            Surface(
+                onClick = {
+                    if (ready) {
+                        enabled = !enabled
+                        Prefs.setEnabled(ctx, enabled)
+                        if (enabled) WatchService.start(ctx) else WatchService.stop(ctx)
+                    }
+                },
+                shape = RoundedCornerShape(32.dp),
+                color = bg,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        if (enabled) {
+                            LoadingIndicator(Modifier.size(52.dp), color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(AppIcons.Photo, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                         Text(
-                            if (enabled) "on" else "off",
-                            style = MaterialTheme.typography.headlineSmallEmphasized,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            when {
+                                !ready -> "Setup required"
+                                enabled -> "Active"
+                                else -> "Paused"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             when {
-                                !ready -> "grant the perms below first"
-                                enabled -> "watching every screenshot 👀"
-                                else -> "screenshots roam free rn"
+                                !ready -> "Allow the required permissions below to get started."
+                                enabled -> "You'll be asked about each new screenshot."
+                                else -> "Turn on to review screenshots as you take them."
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
@@ -170,36 +213,41 @@ private fun Home(resumeTick: Int) {
             }
         }
 
-        // stats
+        // Stats
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat("yeeted", deleted.toString(), MaterialTheme.colorScheme.errorContainer, Modifier.weight(1f))
-                Stat("kept", kept.toString(), MaterialTheme.colorScheme.secondaryContainer, Modifier.weight(1f))
-                Stat("freed", formatBytes(freed), MaterialTheme.colorScheme.tertiaryContainer, Modifier.weight(1f))
+            Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(vertical = 20.dp)) {
+                    Stat(deleted.toString(), "Deleted", Modifier.weight(1f))
+                    Stat(kept.toString(), "Kept", Modifier.weight(1f))
+                    Stat(formatBytes(freed), "Space saved", Modifier.weight(1f))
+                }
             }
         }
 
-        item { Header("permissions") }
+        item { SectionHeader("Permissions") }
         item {
-            Group {
-                PermRow("photos", "so it can spot new screenshots", media, true) { requestRuntime() }
-                PermRow("display over apps", "so the popup can show anywhere", overlay, true) {
+            val rows = listOf(
+                PermSpec(AppIcons.Photo, "Photos", "Required to detect new screenshots", media, true) { requestRuntime() },
+                PermSpec(AppIcons.Layers, "Display over other apps", "Required to show the prompt", overlay, true) {
                     openSettings(ctx, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                }
-                PermRow("media management", "one-tap delete, no extra android popup", manage, false) {
+                },
+                PermSpec(AppIcons.Folder, "Media management", "Delete in one tap, without a system dialog", manage, false) {
                     openSettings(ctx, Settings.ACTION_REQUEST_MANAGE_MEDIA)
-                }
-                PermRow("notifications", "backup if the popup can't show", notifs, false) { requestRuntime() }
+                },
+                PermSpec(AppIcons.Bell, "Notifications", "Used when the prompt can't be shown", notifs, false) { requestRuntime() },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                rows.forEachIndexed { i, p -> PermRow(p, segment(i, rows.size)) }
             }
         }
 
-        item { Header("vibes") }
+        item { SectionHeader("Preferences") }
         item {
-            Group {
-                ToggleRow("double-check when i keep", "asks \"fr? u sure?\" before keeping", doubleCheck) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ToggleRow(AppIcons.Shield, "Confirm before keeping", "Ask a second time before keeping a screenshot", doubleCheck, segment(0, 2)) {
                     doubleCheck = it; Prefs.setDoubleCheck(ctx, it)
                 }
-                ToggleRow("send to trash instead", "recoverable for 30 days in photos", trash) {
+                ToggleRow(AppIcons.Restore, "Move to bin instead", "Deleted screenshots can be restored for 30 days", trash, segment(1, 2)) {
                     trash = it; Prefs.setUseTrash(ctx, it)
                 }
             }
@@ -208,86 +256,106 @@ private fun Home(resumeTick: Int) {
         item {
             Button(
                 onClick = {
-                    if (!overlay) Toast.makeText(ctx, "allow \"display over apps\" first", Toast.LENGTH_SHORT).show()
+                    if (!overlay) Toast.makeText(ctx, "Allow \"Display over other apps\" first", Toast.LENGTH_SHORT).show()
                     else WatchService.start(ctx, WatchService.ACTION_PREVIEW)
                 },
                 shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(64.dp),
-            ) { Text("test the popup", style = MaterialTheme.typography.titleMedium) }
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(56.dp),
+            ) {
+                Icon(AppIcons.Play, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Preview prompt", style = MaterialTheme.typography.titleSmall)
+            }
+        }
+
+        item {
+            Text(
+                "Version 1.1 · Your screenshots never leave this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }
 
+private class PermSpec(
+    val icon: ImageVector,
+    val title: String,
+    val sub: String,
+    val granted: Boolean,
+    val required: Boolean,
+    val onGrant: () -> Unit,
+)
+
 @Composable
-private fun Header(text: String) {
+private fun SectionHeader(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 8.dp, top = 10.dp),
+        modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 2.dp),
     )
 }
 
 @Composable
-private fun Group(content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { content() }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(28.dp), color = color, modifier = modifier) {
-        Column(Modifier.padding(vertical = 18.dp, horizontal = 14.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineMediumEmphasized, color = MaterialTheme.colorScheme.onSurface)
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+@Composable
+private fun LeadingIcon(icon: ImageVector) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PermRow(title: String, sub: String, granted: Boolean, required: Boolean, onGrant: () -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+private fun PermRow(p: PermSpec, shape: Shape) {
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            LeadingIcon(p.icon)
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                Text(p.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(
-                    title + if (required) "" else "  · optional",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    if (p.required) p.sub else "Optional · ${p.sub}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.size(12.dp))
-            if (granted) {
+            if (p.granted) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
-                ) { Text("✓", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) }
+                ) { Icon(AppIcons.Check, "Allowed", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary) }
             } else {
-                FilledTonalButton(onClick = onGrant, shapes = ButtonDefaults.shapes()) { Text("grant") }
+                FilledTonalButton(onClick = p.onGrant, shapes = ButtonDefaults.shapes()) { Text("Allow") }
             }
         }
     }
 }
 
 @Composable
-private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+private fun ToggleRow(icon: ImageVector, title: String, sub: String, checked: Boolean, shape: Shape, onChange: (Boolean) -> Unit) {
+    Surface(
+        onClick = { onChange(!checked) },
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            LeadingIcon(icon)
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.size(12.dp))
             Switch(checked = checked, onCheckedChange = onChange)
         }
     }
-}
-
-private fun formatBytes(b: Long): String = when {
-    b >= 1_000_000_000 -> String.format(Locale.US, "%.1fGB", b / 1e9)
-    b >= 1_000_000 -> String.format(Locale.US, "%.1fMB", b / 1e6)
-    b >= 1_000 -> "${b / 1000}KB"
-    else -> "0MB"
 }

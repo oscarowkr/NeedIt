@@ -17,6 +17,7 @@ fun NeedItTheme(content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
+        typography = AppTypography,
         content = content,
     )
 }

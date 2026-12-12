@@ -52,15 +52,15 @@ class WatchService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_WATCH, "Watching", NotificationManager.IMPORTANCE_MIN))
-        nm.createNotificationChannel(NotificationChannel(CH_ASK, "Screenshot check", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_WATCH, "Background service", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel(CH_ASK, "Screenshot prompts", NotificationManager.IMPORTANCE_HIGH))
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         val n = Notification.Builder(this, CH_WATCH)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("watching ur screenshots 👀")
+            .setContentTitle("Checking new screenshots")
             .setContentIntent(open)
             .setOngoing(true)
             .build()
@@ -111,11 +111,11 @@ class WatchService : Service() {
             )
             val b = Notification.Builder(this, CH_ASK)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("do u actually need this?")
-                .setContentText("be honest 😭")
+                .setContentTitle("Keep this screenshot?")
+                .setContentText("Delete it if you don't need it.")
                 .setAutoCancel(true)
-                .addAction(Notification.Action.Builder(null, "yeet it 🗑️", delete).build())
-                .addAction(Notification.Action.Builder(null, "keep", keep).build())
+                .addAction(Notification.Action.Builder(null, "Delete", delete).build())
+                .addAction(Notification.Action.Builder(null, "Keep", keep).build())
             if (thumb != null) b.setLargeIcon(thumb).setStyle(Notification.BigPictureStyle().bigPicture(thumb))
             getSystemService(NotificationManager::class.java).notify(id, b.build())
         }

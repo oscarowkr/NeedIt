@@ -1,26 +1,26 @@
-# need it? 📸
+# NeedIt
 
-every time you screenshot, a material 3 expressive popup slides up and asks if you actually need it. "yeet it" deletes it, "keep" keeps it.
+NeedIt asks whether you want to keep each screenshot the moment you take it. Choose **Delete** to remove it, or **Keep** to leave it in your gallery.
 
-## get the apk
-no android studio needed — every push to `main` builds on github actions.
-open **Releases** (or the latest run under **Actions**) on your phone → download `NeedIt.apk` → install.
-builds use a fixed signing key, so new versions install straight over old ones.
+Built with Jetpack Compose and Material 3 Expressive, set in Google Sans (Pixel system font).
 
-## first launch
-grant in the app:
-- **photos** — spots new screenshots (pick "allow all")
-- **display over apps** — lets the popup show on top of anything
-- **media management** *(optional)* — deletes with one tap, no extra android confirm dialog
-- **notifications** *(optional)* — fallback prompt if the popup can't show
+## Install
+Every push to `main` is built by GitHub Actions. Open **Releases** on your phone, download `NeedIt.apk` and install it. Builds share a signing key, so updates install over the previous version.
 
-then flip the big switch on. hit **test the popup** to preview.
+## Setup
+Allow these in the app:
+- **Photos** — detects new screenshots (choose *Allow all*)
+- **Display over other apps** — shows the prompt on top of any app
+- **Media management** *(optional)* — deletes in one tap without a system confirmation
+- **Notifications** *(optional)* — fallback prompt if the overlay can't be shown
 
-## settings
-- double-check when keeping ("fr? u sure?")
-- send to trash instead of deleting (30-day undo)
+Then turn NeedIt on and use **Preview prompt** to try it.
 
-## how it works
-a foreground service watches the media store for new images in `Screenshots`, then draws the prompt as a system overlay (compose in a `WindowManager` window). deleting goes through `MediaStore.createDeleteRequest` / `createTrashRequest`.
+## Preferences
+- **Confirm before keeping** — asks a second time before keeping
+- **Move to bin instead** — deleted screenshots can be restored for 30 days
 
-android 12+ (minSdk 31), built for pixel.
+## How it works
+A foreground service watches MediaStore for new images in `Screenshots` and shows the prompt as a system overlay. Deletion uses `MediaStore.createDeleteRequest` / `createTrashRequest`. The app has no internet permission.
+
+Requires Android 12 or later.

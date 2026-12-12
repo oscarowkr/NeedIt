@@ -14,8 +14,8 @@ android {
         applicationId = "dev.oscarowkr.needit"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // fixed key so new builds install straight over old ones

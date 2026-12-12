@@ -26,7 +26,7 @@ class DeleteActivity : ComponentActivity() {
     private val launcher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         if (res.resultCode == RESULT_OK) {
             Prefs.addDeleted(this, size)
-            Toast.makeText(this, if (trash) "sent to trash 🗑️" else "yeeted 🗑️", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (trash) "Screenshot moved to bin" else "Screenshot deleted", Toast.LENGTH_SHORT).show()
         }
         finish()
     }
@@ -43,7 +43,7 @@ class DeleteActivity : ComponentActivity() {
             val pi = Shots.deleteRequest(this, uri, trash)
             launcher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
         } catch (e: Exception) {
-            Toast.makeText(this, "couldn't delete that one 😬", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Couldn't delete this screenshot", Toast.LENGTH_SHORT).show()
             finish()
         }
     }

@@ -52,6 +52,7 @@ class PromptOverlay(
                         shot = shot,
                         token = token,
                         doubleCheck = Prefs.doubleCheck(ctx),
+                        trash = Prefs.useTrash(ctx),
                         onDelete = ::delete,
                         onKeep = { shot?.let { Prefs.addKept(ctx) } },
                         onClosed = ::remove,
@@ -78,7 +79,7 @@ class PromptOverlay(
     private fun delete() {
         val s = shot
         if (s == null) {
-            Toast.makeText(ctx, "preview — nothing deleted ✌️", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Preview only. Nothing was deleted.", Toast.LENGTH_SHORT).show()
             return
         }
         // launched while the overlay is still visible, which is what lets android start it from the background
