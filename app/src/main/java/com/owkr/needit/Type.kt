@@ -1,4 +1,4 @@
-package dev.oscarowkr.needit
+package com.owkr.needit
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi

@@ -1,4 +1,4 @@
-package dev.oscarowkr.needit
+package com.owkr.needit
 
 import android.app.NotificationManager
 import android.content.BroadcastReceiver

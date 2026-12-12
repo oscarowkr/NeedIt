@@ -1,4 +1,4 @@
-package dev.oscarowkr.needit
+package com.owkr.needit
 
 import android.Manifest
 import android.content.Context
@@ -270,7 +270,7 @@ private fun Home(resumeTick: Int) {
 
         item {
             Text(
-                "Version 1.1 · Your screenshots never leave this device.",
+                "NeedIt 1.1 by OWKR · Your screenshots never leave this device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

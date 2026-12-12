@@ -1,4 +1,4 @@
-package dev.oscarowkr.needit
+package com.owkr.needit
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi

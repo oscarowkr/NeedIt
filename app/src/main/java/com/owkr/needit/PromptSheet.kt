@@ -1,4 +1,4 @@
-package dev.oscarowkr.needit
+package com.owkr.needit
 
 import android.util.Size
 import androidx.compose.animation.AnimatedContent

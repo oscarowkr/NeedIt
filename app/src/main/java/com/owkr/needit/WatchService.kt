@@ -1,4 +1,4 @@
-package dev.oscarowkr.needit
+package com.owkr.needit
 
 import android.app.Notification
 import android.app.NotificationChannel

@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.oscarowkr.needit"
+    namespace = "com.owkr.needit"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.oscarowkr.needit"
+        applicationId = "com.owkr.needit"
         minSdk = 31
         targetSdk = 36
         versionCode = 2

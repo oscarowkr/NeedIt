@@ -24,3 +24,6 @@ Then turn NeedIt on and use **Preview prompt** to try it.
 A foreground service watches MediaStore for new images in `Screenshots` and shows the prompt as a system overlay. Deletion uses `MediaStore.createDeleteRequest` / `createTrashRequest`. The app has no internet permission.
 
 Requires Android 12 or later.
+
+---
+Made by **OWKR**.
