@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -233,7 +234,7 @@ fun PromptSheet(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
-                    ) { ButtonLabel(AppIcons.Delete, if (trash) "Move to bin" else "Delete") }
+                    ) { ButtonLabel(AppIcons.Delete, if (trash) "Bin it" else "Delete") }
 
                     Button(
                         onClick = {
@@ -262,7 +263,13 @@ fun PromptSheet(
 private fun ButtonLabel(icon: ImageVector, text: String) {
     Icon(icon, null, Modifier.size(20.dp))
     Spacer(Modifier.width(8.dp))
-    Text(text, style = MaterialTheme.typography.titleSmall)
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 fun formatBytes(b: Long): String = when {
