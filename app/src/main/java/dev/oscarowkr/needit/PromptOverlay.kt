@@ -1,0 +1,96 @@
+package dev.oscarowkr.needit
+
+import android.content.Context
+import android.graphics.PixelFormat
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+
+/** the popup, drawn as a system overlay so it can show on top of any app */
+class PromptOverlay(
+    private val ctx: Context,
+    private val onGone: () -> Unit,
+) : LifecycleOwner, SavedStateRegistryOwner {
+
+    private val registry = LifecycleRegistry(this)
+    private val saved = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+
+    private val wm = ctx.getSystemService(WindowManager::class.java)
+    private var view: ComposeView? = null
+
+    private var shot by mutableStateOf<Shot?>(null)
+    private var token by mutableIntStateOf(0)
+
+    fun show(newShot: Shot?) {
+        shot = newShot
+        token++
+        if (view != null) return // already up: sheet just bounces to the new screenshot
+
+        saved.performRestore(null)
+        registry.currentState = Lifecycle.State.RESUMED
+
+        val v = ComposeView(ctx).apply {
+            setViewTreeLifecycleOwner(this@PromptOverlay)
+            setViewTreeSavedStateRegistryOwner(this@PromptOverlay)
+            setContent {
+                NeedItTheme {
+                    PromptSheet(
+                        shot = shot,
+                        token = token,
+                        doubleCheck = Prefs.doubleCheck(ctx),
+                        onDelete = ::delete,
+                        onKeep = { shot?.let { Prefs.addKept(ctx) } },
+                        onClosed = ::remove,
+                    )
+                }
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            fitInsetsTypes = 0
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        wm.addView(v, lp)
+        view = v
+    }
+
+    private fun delete() {
+        val s = shot
+        if (s == null) {
+            Toast.makeText(ctx, "preview — nothing deleted ✌️", Toast.LENGTH_SHORT).show()
+            return
+        }
+        // launched while the overlay is still visible, which is what lets android start it from the background
+        ctx.startActivity(DeleteActivity.intent(ctx, s))
+    }
+
+    fun remove() {
+        val v = view ?: return
+        view = null
+        v.disposeComposition()
+        runCatching { wm.removeView(v) }
+        registry.currentState = Lifecycle.State.DESTROYED
+        onGone()
+    }
+}
