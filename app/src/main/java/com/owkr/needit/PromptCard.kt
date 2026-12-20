@@ -183,7 +183,7 @@ fun PromptCard(
     // Window is only as big as this Box; anything outside it stays fully usable.
     Box(
         Modifier
-            .widthIn(max = 600.dp)
+            .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(PaddingValues(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 12.dp)),
     ) {

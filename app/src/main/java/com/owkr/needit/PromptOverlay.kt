@@ -1,6 +1,8 @@
 package com.owkr.needit
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.WindowManager
@@ -36,6 +38,28 @@ class PromptOverlay(
     private var shot by mutableStateOf<Shot?>(null)
     private var token by mutableIntStateOf(0)
 
+    private var params: WindowManager.LayoutParams? = null
+
+    /** Full width in portrait; capped (and centred) in landscape so the card isn't stretched. */
+    private fun windowWidth(): Int {
+        val screen = wm.currentWindowMetrics.bounds.width()
+        val cap = (624 * ctx.resources.displayMetrics.density).toInt()
+        return minOf(screen, cap)
+    }
+
+    // Resize when the phone rotates while the card is showing
+    private val rotation = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            val v = view ?: return
+            val lp = params ?: return
+            lp.width = windowWidth()
+            runCatching { wm.updateViewLayout(v, lp) }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() {}
+    }
+
     fun show(newShot: Shot?) {
         shot = newShot
         token++
@@ -63,7 +87,7 @@ class PromptOverlay(
             }
         }
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowWidth(), // explicit: Android squeezes WRAP_CONTENT overlays to a narrow "dialog" width
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -78,6 +102,8 @@ class PromptOverlay(
         }
         wm.addView(v, lp)
         view = v
+        params = lp
+        ctx.registerComponentCallbacks(rotation)
     }
 
     private fun delete() {
@@ -93,6 +119,7 @@ class PromptOverlay(
     fun remove() {
         val v = view ?: return
         view = null
+        runCatching { ctx.unregisterComponentCallbacks(rotation) }
         v.disposeComposition()
         runCatching { wm.removeView(v) }
         registry.currentState = Lifecycle.State.DESTROYED

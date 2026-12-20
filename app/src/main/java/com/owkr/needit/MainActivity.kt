@@ -266,7 +266,7 @@ private fun Home(resumeTick: Int) {
 
     val s9: @Composable () -> Unit = {
         Text(
-            "NeedIt 1.2 by OWKR · Your screenshots never leave this device.",
+            "NeedIt 1.2.1 by OWKR · Your screenshots never leave this device.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.outline,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
