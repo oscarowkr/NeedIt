@@ -2,6 +2,7 @@ package com.owkr.needit
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.runtime.getValue
@@ -18,7 +19,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
-/** the popup, drawn as a system overlay so it can show on top of any app */
+/** The prompt: a small floating card drawn as a system overlay. Touches outside it pass through to the app below. */
 class PromptOverlay(
     private val ctx: Context,
     private val onGone: () -> Unit,
@@ -48,11 +49,12 @@ class PromptOverlay(
             setViewTreeSavedStateRegistryOwner(this@PromptOverlay)
             setContent {
                 NeedItTheme {
-                    PromptSheet(
+                    PromptCard(
                         shot = shot,
                         token = token,
                         doubleCheck = Prefs.doubleCheck(ctx),
                         trash = Prefs.useTrash(ctx),
+                        autoHide = Prefs.autoHide(ctx),
                         onDelete = ::delete,
                         onKeep = { shot?.let { Prefs.addKept(ctx) } },
                         onClosed = ::remove,
@@ -61,14 +63,16 @@ class PromptOverlay(
             }
         }
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             fitInsetsTypes = 0
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }

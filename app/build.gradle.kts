@@ -14,8 +14,8 @@ android {
         applicationId = "com.owkr.needit"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // fixed key so new builds install straight over old ones

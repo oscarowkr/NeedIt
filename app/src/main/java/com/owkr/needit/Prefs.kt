@@ -15,6 +15,9 @@ object Prefs {
     fun useTrash(c: Context) = sp(c).getBoolean("trash", false)
     fun setUseTrash(c: Context, v: Boolean) = sp(c).edit { putBoolean("trash", v) }
 
+    fun autoHide(c: Context) = sp(c).getBoolean("auto_hide", true)
+    fun setAutoHide(c: Context, v: Boolean) = sp(c).edit { putBoolean("auto_hide", v) }
+
     fun kept(c: Context) = sp(c).getInt("kept", 0)
     fun deleted(c: Context) = sp(c).getInt("deleted", 0)
     fun freedBytes(c: Context) = sp(c).getLong("freed", 0L)

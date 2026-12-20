@@ -30,7 +30,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -108,6 +113,7 @@ private fun Home(resumeTick: Int) {
     var enabled by remember(key) { mutableStateOf(Prefs.enabled(ctx) && media) }
     var doubleCheck by remember { mutableStateOf(Prefs.doubleCheck(ctx)) }
     var trash by remember { mutableStateOf(Prefs.useTrash(ctx)) }
+    var autoHide by remember { mutableStateOf(Prefs.autoHide(ctx)) }
     val kept = remember(key) { Prefs.kept(ctx) }
     val deleted = remember(key) { Prefs.deleted(ctx) }
     val freed = remember(key) { Prefs.freedBytes(ctx) }
@@ -120,162 +126,178 @@ private fun Home(resumeTick: Int) {
     }
 
     val ready = media && overlay
-    val insets = WindowInsets.systemBars.asPaddingValues()
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer),
-        contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp,
-            top = insets.calculateTopPadding() + 32.dp,
-            bottom = insets.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
-                Text(
-                    "NeedIt",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "Decide on every screenshot the moment you take it.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-
-        // Status
-        item {
-            val bg by animateColorAsState(
-                if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-                label = "status",
+    val s1: @Composable () -> Unit = {
+        Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+            Text(
+                "NeedIt",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Surface(
-                onClick = {
-                    if (ready) {
-                        enabled = !enabled
-                        Prefs.setEnabled(ctx, enabled)
-                        if (enabled) WatchService.start(ctx) else WatchService.stop(ctx)
-                    }
-                },
-                shape = RoundedCornerShape(32.dp),
-                color = bg,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                        if (enabled) {
-                            LoadingIndicator(Modifier.size(52.dp), color = MaterialTheme.colorScheme.primary)
-                        } else {
-                            Box(
-                                Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(AppIcons.Photo, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+            Text(
+                "Decide on every screenshot the moment you take it.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+
+    // Status
+    val s2: @Composable () -> Unit = {
+        val bg by animateColorAsState(
+            if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+            label = "status",
+        )
+        Surface(
+            onClick = {
+                if (ready) {
+                    enabled = !enabled
+                    Prefs.setEnabled(ctx, enabled)
+                    if (enabled) WatchService.start(ctx) else WatchService.stop(ctx)
+                }
+            },
+            shape = RoundedCornerShape(32.dp),
+            color = bg,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                    if (enabled) {
+                        LoadingIndicator(Modifier.size(52.dp), color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(AppIcons.Photo, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                        Text(
-                            when {
-                                !ready -> "Setup required"
-                                enabled -> "Active"
-                                else -> "Paused"
-                            },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            when {
-                                !ready -> "Allow the required permissions below to get started."
-                                enabled -> "You'll be asked about each new screenshot."
-                                else -> "Turn on to review screenshots as you take them."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = enabled,
-                        enabled = ready,
-                        onCheckedChange = { on ->
-                            enabled = on
-                            Prefs.setEnabled(ctx, on)
-                            if (on) WatchService.start(ctx) else WatchService.stop(ctx)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    Text(
+                        when {
+                            !ready -> "Setup required"
+                            enabled -> "Active"
+                            else -> "Paused"
                         },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        when {
+                            !ready -> "Allow the required permissions below to get started."
+                            enabled -> "You'll be asked about each new screenshot."
+                            else -> "Turn on to review screenshots as you take them."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Switch(
+                    checked = enabled,
+                    enabled = ready,
+                    onCheckedChange = { on ->
+                        enabled = on
+                        Prefs.setEnabled(ctx, on)
+                        if (on) WatchService.start(ctx) else WatchService.stop(ctx)
+                    },
+                )
             }
         }
+    }
 
-        // Stats
-        item {
-            Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(vertical = 20.dp)) {
-                    Stat(deleted.toString(), "Deleted", Modifier.weight(1f))
-                    Stat(kept.toString(), "Kept", Modifier.weight(1f))
-                    Stat(formatBytes(freed), "Space saved", Modifier.weight(1f))
-                }
+    // Stats
+    val s3: @Composable () -> Unit = {
+        Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(vertical = 20.dp)) {
+                Stat(deleted.toString(), "Deleted", Modifier.weight(1f))
+                Stat(kept.toString(), "Kept", Modifier.weight(1f))
+                Stat(formatBytes(freed), "Space saved", Modifier.weight(1f))
             }
         }
+    }
 
-        item { SectionHeader("Permissions") }
-        item {
-            val rows = listOf(
-                PermSpec(AppIcons.Photo, "Photos", "Required to detect new screenshots", media, true) { requestRuntime() },
-                PermSpec(AppIcons.Layers, "Display over other apps", "Required to show the prompt", overlay, true) {
-                    openSettings(ctx, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                },
-                PermSpec(AppIcons.Folder, "Media management", "Delete in one tap, without a system dialog", manage, false) {
-                    openSettings(ctx, Settings.ACTION_REQUEST_MANAGE_MEDIA)
-                },
-                PermSpec(AppIcons.Bell, "Notifications", "Used when the prompt can't be shown", notifs, false) { requestRuntime() },
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                rows.forEachIndexed { i, p -> PermRow(p, segment(i, rows.size)) }
+    val s4: @Composable () -> Unit = { SectionHeader("Permissions") }
+    val s5: @Composable () -> Unit = {
+        val rows = listOf(
+            PermSpec(AppIcons.Photo, "Photos", "Required to detect new screenshots", media, true) { requestRuntime() },
+            PermSpec(AppIcons.Layers, "Display over other apps", "Required to show the prompt", overlay, true) {
+                openSettings(ctx, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+            },
+            PermSpec(AppIcons.Folder, "Media management", "Delete in one tap, without a system dialog", manage, false) {
+                openSettings(ctx, Settings.ACTION_REQUEST_MANAGE_MEDIA)
+            },
+            PermSpec(AppIcons.Bell, "Notifications", "Used when the prompt can't be shown", notifs, false) { requestRuntime() },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            rows.forEachIndexed { i, p -> PermRow(p, segment(i, rows.size)) }
+        }
+    }
+
+    val s6: @Composable () -> Unit = { SectionHeader("Preferences") }
+    val s7: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ToggleRow(AppIcons.Shield, "Confirm before keeping", "Ask a second time before keeping a screenshot", doubleCheck, segment(0, 3)) {
+                doubleCheck = it; Prefs.setDoubleCheck(ctx, it)
+            }
+            ToggleRow(AppIcons.Restore, "Move to bin instead", "Deleted screenshots can be restored for 30 days", trash, segment(1, 3)) {
+                trash = it; Prefs.setUseTrash(ctx, it)
             }
         }
+    }
 
-        item { SectionHeader("Preferences") }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                ToggleRow(AppIcons.Shield, "Confirm before keeping", "Ask a second time before keeping a screenshot", doubleCheck, segment(0, 2)) {
-                    doubleCheck = it; Prefs.setDoubleCheck(ctx, it)
-                }
-                ToggleRow(AppIcons.Restore, "Move to bin instead", "Deleted screenshots can be restored for 30 days", trash, segment(1, 2)) {
-                    trash = it; Prefs.setUseTrash(ctx, it)
-                }
-            }
+    val s8: @Composable () -> Unit = {
+        Button(
+            onClick = {
+                if (!overlay) Toast.makeText(ctx, "Allow \"Display over other apps\" first", Toast.LENGTH_SHORT).show()
+                else WatchService.start(ctx, WatchService.ACTION_PREVIEW)
+            },
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(56.dp),
+        ) {
+            Icon(AppIcons.Play, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Preview prompt", style = MaterialTheme.typography.titleSmall)
         }
+    }
 
-        item {
-            Button(
-                onClick = {
-                    if (!overlay) Toast.makeText(ctx, "Allow \"Display over other apps\" first", Toast.LENGTH_SHORT).show()
-                    else WatchService.start(ctx, WatchService.ACTION_PREVIEW)
-                },
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(56.dp),
-            ) {
-                Icon(AppIcons.Play, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Preview prompt", style = MaterialTheme.typography.titleSmall)
+    val s9: @Composable () -> Unit = {
+        Text(
+            "NeedIt 1.2 by OWKR · Your screenshots never leave this device.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+
+    // s1 header, s2 status, s3 stats, s4/s5 permissions, s6/s7 preferences, s8 preview, s9 footer
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        if (maxWidth >= 700.dp) {
+            // Landscape / tablet: two columns
+            Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { s1(); s2(); s3(); s8(); s9() }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { s4(); s5(); s6(); s7() }
             }
-        }
-
-        item {
-            Text(
-                "NeedIt 1.1 by OWKR · Your screenshots never leave this device.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { s1(); s2(); s3(); s4(); s5(); s6(); s7(); s8(); s9() }
         }
     }
 }
